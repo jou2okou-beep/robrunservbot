@@ -6,7 +6,7 @@ import urllib.error
 import urllib.request
 
 API = "https://metaforge.app/api/rob-run/servers?type=veterans&region={}&page={}"
-REGIONS = os.environ.get("REGIONS", "eu,na").split(",")
+REGIONS = os.environ.get("REGIONS", "eu").split(",")
 STATE = "state.json"
 NEW_MS = 30 * 60 * 1000  # un serveur ouvert depuis moins de 30 min est marqué NOUVEAU
 SHOWN = 15  # par région, pour tenir dans les 2000 caractères d'un message Discord

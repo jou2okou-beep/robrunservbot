@@ -20,6 +20,7 @@ import bot
 calls = []
 bot.http = lambda m, u, b=None: calls.append((m, u, b)) or ({"id": "M"} if m in ("POST", "DELETE") else {"type": "veterans", "region": {"id": "eu", "name": "Europe"}, "servers": srv, "pages": 1})
 bot.REGIONS = ["eu"]
+bot.time.time = lambda: now / 1000
 os.environ["DISCORD_WEBHOOK_URL"] = "https://hook"
 os.chdir(tempfile.mkdtemp())
 srv = [{"id": 1, "name": "A", "startTs": now}]
@@ -37,4 +38,12 @@ assert ("DELETE", "https://hook/messages/M", None) in calls  # l'ancien ping est
 assert [c[0] for c in calls if c[0] != "GET"][:2] == ["DELETE", "POST"]
 calls.clear(); bot.main()
 assert not any("@everyone" in str(c[2]) for c in calls)  # rien de nouveau : pas de ping
+
+# un vieux serveur qui "réapparaît" (raté sur un scan à cause de la pagination) ne doit pas pinguer
+calls.clear(); srv = [x for x in srv if x["id"] != 1]
+bot.main()
+calls.clear(); srv = srv + [{"id": 1, "name": "A", "startTs": now}]
+bot.time.time = lambda: (now + 2 * 3_600_000) / 1000  # 2 h plus tard : A est vieux
+bot.main()
+assert not any("@everyone" in str(c[2]) for c in calls)
 print("ok ping")

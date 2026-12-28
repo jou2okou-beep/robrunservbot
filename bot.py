@@ -9,6 +9,7 @@ API = "https://metaforge.app/api/rob-run/servers?type=veterans&region={}&page={}
 REGIONS = os.environ.get("REGIONS", "eu").split(",")
 STATE = "state.json"
 NEW_MS = 30 * 60 * 1000  # un serveur ouvert depuis moins de 30 min est marqué NOUVEAU
+PING_MAX_AGE_MS = 60 * 60 * 1000  # on ne pingue que les serveurs ouverts depuis moins d'1 h
 SHOWN = 15  # par région, pour tenir dans les 2000 caractères d'un message Discord
 FLAGS = {"eu": "🇪🇺", "na": "🇺🇸"}
 
@@ -51,15 +52,17 @@ def main():
                 raise SystemExit(f"L'API n'a pas renvoyé veterans/{rid} : type={data.get('type')} region={data['region']['id']}")
             servers += data["servers"]
             pages, page = data["pages"], page + 1
-        regions.append(dict(data["region"], servers=servers))
+        regions.append(dict(data["region"], servers=list({s["id"]: s for s in servers}.values())))  # doublons possibles entre pages
 
-    content = render(regions, int(time.time() * 1000))
+    now_ms = int(time.time() * 1000)
+    content = render(regions, now_ms)
     hook = os.environ["DISCORD_WEBHOOK_URL"].split("?")[0]
     state = json.load(open(STATE)) if os.path.exists(STATE) else {}
 
     current = {s["id"]: (r, s) for r in regions for s in r["servers"]}
     if "seen" in state:  # au tout premier passage on mémorise sans pinger les serveurs déjà ouverts
-        new = [current[i] for i in current if i not in state["seen"]]
+        # l'API pagine pendant que la liste bouge : un vieux serveur peut sauter un scan puis "réapparaître", d'où le filtre d'âge
+        new = [(r, s) for i, (r, s) in current.items() if i not in state["seen"] and now_ms - s["startTs"] < PING_MAX_AGE_MS]
         if new:
             text = "@everyone 🎖️ Nouveau serveur Veteran !\n" + "\n".join(
                 f"- {FLAGS.get(r['id'], '')} **{s['name']}** — ouvert <t:{s['startTs'] // 1000}:R>" for r, s in new)

@@ -11,11 +11,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: python bot.py
+      - name: scan toutes les 2 min pendant ~25 min
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-      - run: |
+        run: |
           git config user.name github-actions
           git config user.email github-actions@users.noreply.github.com
-          git add state.json
-          git diff --cached --quiet || (git commit -m "update state" && git push)
+          end=$((SECONDS + 1500)); failed=0
+          while :; do
+            python bot.py || failed=1  # une erreur passagère ne stoppe pas la boucle, mais le run finit en échec
+            git add state.json
+            git diff --cached --quiet || (git commit -qm "update state" && git push -q)
+            [ $SECONDS -ge $end ] && break
+            sleep 120
+          done
+          exit $failed

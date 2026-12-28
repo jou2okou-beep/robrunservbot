@@ -18,7 +18,7 @@ print("ok")
 import json, os, tempfile
 import bot
 calls = []
-bot.http = lambda m, u, b=None: calls.append((m, u, b)) or ({"id": "M"} if m == "POST" else {"type": "veterans", "region": {"id": "eu", "name": "Europe"}, "servers": srv, "pages": 1})
+bot.http = lambda m, u, b=None: calls.append((m, u, b)) or ({"id": "M"} if m in ("POST", "DELETE") else {"type": "veterans", "region": {"id": "eu", "name": "Europe"}, "servers": srv, "pages": 1})
 bot.REGIONS = ["eu"]
 os.environ["DISCORD_WEBHOOK_URL"] = "https://hook"
 os.chdir(tempfile.mkdtemp())
@@ -29,7 +29,12 @@ calls.clear(); srv = srv + [{"id": 2, "name": "B", "startTs": now}]
 bot.main()
 pings = [c for c in calls if "@everyone" in str(c[2])]
 assert len(pings) == 1 and "**B**" in pings[0][2]["content"] and "**A**" not in pings[0][2]["content"]
-assert json.load(open("state.json")) == {"message_id": "M", "seen": [1, 2]}
+assert json.load(open("state.json")) == {"message_id": "M", "seen": [1, 2], "ping_id": "M"}
+assert not any(c[0] == "DELETE" for c in calls)  # pas d'ancien ping à supprimer
+calls.clear(); srv = srv + [{"id": 3, "name": "C", "startTs": now}]
+bot.main()
+assert ("DELETE", "https://hook/messages/M", None) in calls  # l'ancien ping est supprimé avant le nouveau
+assert [c[0] for c in calls if c[0] != "GET"][:2] == ["DELETE", "POST"]
 calls.clear(); bot.main()
 assert not any("@everyone" in str(c[2]) for c in calls)  # rien de nouveau : pas de ping
 print("ok ping")

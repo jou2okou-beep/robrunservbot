@@ -23,7 +23,7 @@ jobs:
           while :; do
             python bot.py || failed=1  # une erreur passagère ne stoppe pas la boucle, mais le run finit en échec
             git add state.json
-            git diff --cached --quiet || (git commit -qm "update state" && git push -q)
+            git diff --cached --quiet || (git commit -qm "update state" && git pull -q --rebase && git push -q)
             [ $SECONDS -ge $end ] && break
             sleep 120
           done

@@ -63,7 +63,13 @@ def main():
         if new:
             text = "@everyone 🎖️ Nouveau serveur Veteran !\n" + "\n".join(
                 f"- {FLAGS.get(r['id'], '')} **{s['name']}** — ouvert <t:{s['startTs'] // 1000}:R>" for r, s in new)
-            http("POST", hook, {"content": text[:2000], "allowed_mentions": {"parse": ["everyone"]}})
+            if state.get("ping_id"):  # on supprime le ping précédent pour ne garder que le dernier
+                try:
+                    http("DELETE", f"{hook}/messages/{state['ping_id']}")
+                except urllib.error.HTTPError as e:
+                    if e.code != 404:  # 404 = déjà supprimé à la main
+                        raise
+            state["ping_id"] = http("POST", hook + "?wait=true", {"content": text[:2000], "allowed_mentions": {"parse": ["everyone"]}})["id"]
     state["seen"] = sorted(current)
 
     if state.get("message_id"):

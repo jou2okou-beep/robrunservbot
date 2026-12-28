@@ -1,0 +1,21 @@
+name: check-veteran-servers
+on:
+  schedule:
+    - cron: "*/5 * * * *" # GitHub peut retarder de quelques minutes
+  workflow_dispatch:
+permissions:
+  contents: write # pour sauvegarder state.json
+concurrency: check
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python bot.py
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+      - run: |
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add state.json
+          git diff --cached --quiet || (git commit -m "update state" && git push)

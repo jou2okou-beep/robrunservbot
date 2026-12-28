@@ -56,17 +56,27 @@ def main():
     content = render(regions, int(time.time() * 1000))
     hook = os.environ["DISCORD_WEBHOOK_URL"].split("?")[0]
     state = json.load(open(STATE)) if os.path.exists(STATE) else {}
+
+    current = {s["id"]: (r, s) for r in regions for s in r["servers"]}
+    if "seen" in state:  # au tout premier passage on mémorise sans pinger les serveurs déjà ouverts
+        new = [current[i] for i in current if i not in state["seen"]]
+        if new:
+            text = "@everyone 🎖️ Nouveau serveur Veteran !\n" + "\n".join(
+                f"- {FLAGS.get(r['id'], '')} **{s['name']}** — ouvert <t:{s['startTs'] // 1000}:R>" for r, s in new)
+            http("POST", hook, {"content": text[:2000], "allowed_mentions": {"parse": ["everyone"]}})
+    state["seen"] = sorted(current)
+
     if state.get("message_id"):
         try:
             http("PATCH", f"{hook}/messages/{state['message_id']}", {"content": content})
-            return
         except urllib.error.HTTPError as e:
             if e.code != 404:  # 404 = message supprimé, on en reposte un
                 raise
-    msg = http("POST", hook + "?wait=true", {"content": content})
-    json.dump({"message_id": msg["id"]}, open(STATE, "w"))
-    print("Nouveau message créé, pense à l'épingler :", msg["id"])
-
+            state.pop("message_id")
+    if not state.get("message_id"):
+        state["message_id"] = http("POST", hook + "?wait=true", {"content": content})["id"]
+        print("Nouveau message créé, pense à l'épingler :", state["message_id"])
+    json.dump(state, open(STATE, "w"))
 
 if __name__ == "__main__":
     main()

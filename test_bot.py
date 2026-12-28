@@ -13,3 +13,23 @@ big = dict(region, servers=[{"id": i, "name": "X" * 40, "startTs": now} for i in
 assert len(render([big, dict(big, id="na", name="NA")], now)) <= 2000
 assert "et 85 plus anciens" in render([big], now)
 print("ok")
+
+# ping @everyone : seulement les serveurs jamais vus, et rien au tout premier passage
+import json, os, tempfile
+import bot
+calls = []
+bot.http = lambda m, u, b=None: calls.append((m, u, b)) or ({"id": "M"} if m == "POST" else {"type": "veterans", "region": {"id": "eu", "name": "Europe"}, "servers": srv, "pages": 1})
+bot.REGIONS = ["eu"]
+os.environ["DISCORD_WEBHOOK_URL"] = "https://hook"
+os.chdir(tempfile.mkdtemp())
+srv = [{"id": 1, "name": "A", "startTs": now}]
+bot.main()
+assert not any("@everyone" in str(c[2]) for c in calls)  # premier passage : pas de ping
+calls.clear(); srv = srv + [{"id": 2, "name": "B", "startTs": now}]
+bot.main()
+pings = [c for c in calls if "@everyone" in str(c[2])]
+assert len(pings) == 1 and "**B**" in pings[0][2]["content"] and "**A**" not in pings[0][2]["content"]
+assert json.load(open("state.json")) == {"message_id": "M", "seen": [1, 2]}
+calls.clear(); bot.main()
+assert not any("@everyone" in str(c[2]) for c in calls)  # rien de nouveau : pas de ping
+print("ok ping")

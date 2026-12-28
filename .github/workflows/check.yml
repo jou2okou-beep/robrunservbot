@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write # pour sauvegarder state.json
+  actions: write # pour relancer le workflow à la fin
 concurrency: check
 jobs:
   check:
@@ -14,6 +15,7 @@ jobs:
       - name: scan toutes les 2 min pendant ~25 min
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name github-actions
           git config user.email github-actions@users.noreply.github.com
@@ -25,4 +27,5 @@ jobs:
             [ $SECONDS -ge $end ] && break
             sleep 120
           done
+          gh workflow run check.yml --ref main  # relance en chaîne : le cron de GitHub est trop peu fiable, il ne sert que de secours
           exit $failed
